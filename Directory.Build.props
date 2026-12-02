@@ -2,7 +2,7 @@
 
 	<!-- Repo identity + the single (lockstep) release version — shared by every project -->
 	<PropertyGroup>
-		<VersionPrefix>10.3.2</VersionPrefix>
+		<VersionPrefix>10.4.0</VersionPrefix>
 		<Authors>JorgeCostaMacia</Authors>
 		<Company>$(Authors)</Company>
 		<Copyright>2023 Jorge Costa Maciá</Copyright>
@@ -12,7 +12,7 @@
 
 	<!-- Build settings common to every project (packages and tests alike) -->
 	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
+		<TargetFrameworks>net10.0;net11.0</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<AnalysisLevel>latest</AnalysisLevel>

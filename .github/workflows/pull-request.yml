@@ -1,0 +1,20 @@
+# Pull request: the checks that git-workflow asks of every pull request to develop and main, from the shared
+# github-pull-request. The title is a Conventional Commit, and a pull request to main comes only from develop or a
+# hotfix. The build, format check and tests run in Develop.
+name: Pull request
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  git-workflow:
+    uses: JorgeCostaMacia/github-workflows/.github/workflows/github-pull-request.yml@v1

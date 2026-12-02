@@ -16,7 +16,7 @@ An independent project: it builds on Quartz.NET through its own extension points
 
 ## Requirements
 
-The **.NET 10** SDK.
+The **.NET 10** or **.NET 11** SDK.
 
 ## Packages
 

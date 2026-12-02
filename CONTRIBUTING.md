@@ -1,84 +1,69 @@
 # Contributing
 
-This repository follows a **GitFlow** branching model. The conventions below are the single source of truth for how branches, merges, versions and tags work here.
+This repository follows the `git-workflow` skill of [agent-harness](https://github.com/JorgeCostaMacia/agent-harness). Every change enters `develop` or `main` through a pull request; nothing is committed or pushed to them directly, and the `main and develop` ruleset enforces it.
 
 ## Branches
 
-| Branch    | Role                                   |
-| --------- | -------------------------------------- |
-| `main`    | Production. Only release/hotfix land here, always tagged. |
-| `develop` | Integration. Day-to-day work merges here. |
+| Branch | Starts from | Enters through | Merge method |
+| --- | --- | --- | --- |
+| `feature/<name>-<YYYYMMDDHHMM>` | `develop` | pull request to `develop` | squash |
+| `bugfix/<name>-<YYYYMMDDHHMM>` | `develop` | pull request to `develop` | squash |
+| `release/<version>` | `develop` | pull request to `develop` | squash |
+| `develop` | | release pull request to `main` | merge commit |
+| `hotfix/<name>-<YYYYMMDDHHMM>` | `main` | pull request to `main` | squash |
+| `main` | | back-merge pull request to `develop` | merge commit |
 
-Remote is always `origin`. The main branch is `main` (legacy repos may use `master`).
+- `main` is the default branch and holds what is released. Every pull request names its base (`gh pr create --base develop`).
+- Branch names use lowercase letters, digits and `. _ - /`, and start with a letter or digit. Prefixes are only `feature`, `bugfix`, `release` and `hotfix`.
+- A pull request title is a Conventional Commit (`feat: …`, `fix(scope): …`): the squash turns it into the commit on the base branch. CI checks it.
+- A pull request to `main` comes only from `develop` or a `hotfix/*` branch. CI checks it.
 
-## Branch types
+Remote is always `origin`.
 
-| Type      | Prefix / name                        | Starts from | On finish                              |
-| --------- | ------------------------------------ | ----------- | -------------------------------------- |
-| Feature   | `feature/<name>-<YYYYMMDDHHMM>`      | `develop`   | merge → `develop` (no tag)             |
-| Bugfix    | `bugfix/<name>-<YYYYMMDDHHMM>`       | `develop`   | merge → `develop` (no tag)             |
-| Release   | `release/<version>`                  | `develop`   | merge → `develop` + `main`, tag `v<version>` |
-| Hotfix    | `hotfix/<version>`                   | `main`      | merge → `develop` + `main`, tag `v<version>` |
-
-- **Feature/bugfix** names get a `-YYYYMMDDHHMM` timestamp suffix to avoid collisions.
-- **Release/hotfix** names are a strict SemVer version (`MAJOR.MINOR.PATCH`, optional `-prerelease`).
-- Branch names use lowercase letters, digits and `. _ - /` (must start with a letter or digit).
-
-## Conventions
-
-- **Merges are always `--no-ff --no-edit`** (every feature/release/hotfix keeps its own merge commit, with git's default message). On conflict, abort and resolve manually.
-- **Tags** are annotated, prefixed with `v` (e.g. `v1.0.0`), created on `main`. Messages: `Release v<version>` / `Hotfix v<version>`.
-- The working tree must be **clean** before starting or finishing any branch.
-
-## Working on a change (feature)
+## Working on a change
 
 ```bash
-# start: branch off develop and publish
-git checkout develop && git pull
-git checkout -b feature/my-change-202606281530
+git switch develop && git pull --ff-only
+git switch -c feature/my-change-202606281530
 git push -u origin feature/my-change-202606281530
 
 # ... commit your work ...
 
-# finish: merge into develop (--no-ff), publish, delete branch
-git checkout develop && git pull
-git merge --no-ff --no-edit feature/my-change-202606281530
-git push origin develop
-git push origin --delete feature/my-change-202606281530
-git branch -d feature/my-change-202606281530
+gh pr create --base develop --title "feat: my change"
 ```
 
-## Releasing (release / hotfix)
+The checks pass and the pull request is squashed into `develop`. Then `git switch develop && git pull --ff-only`, and delete the local branch with `git branch -D` (after a squash, `-d` refuses it).
 
-A release/hotfix finish is **transactional**: merge into `develop` first, then `main`, tag, and push atomically.
+## Releasing
+
+All packages share one version, the `VersionPrefix` in the root `Directory.Build.props`.
 
 ```bash
-# start a release off develop (hotfix starts off main instead)
-git checkout develop && git pull
-git checkout -b release/1.2.0
+# 1. Prepare: the version bump, and the CHANGELOG.md entry when the version asks something of consumers
+git switch develop && git pull --ff-only
+git switch -c release/1.2.0
+# bump VersionPrefix, write the entry, commit
 git push -u origin release/1.2.0
+gh pr create --base develop --title "chore(release): prepare v1.2.0"   # squash
 
-# ... the version bump, and the CHANGELOG.md entry when the version asks something of consumers ...
+# 2. Promote: develop to main, merged with a merge commit. The push to main publishes the packages to nuget.org.
+gh pr create --base main --head develop --title "chore(release): v1.2.0"
 
-# finish
-git checkout develop && git pull
-git merge --no-ff --no-edit release/1.2.0
-git checkout main && git pull
-git merge --no-ff --no-edit release/1.2.0
-git tag -a v1.2.0 main --cleanup=verbatim -m "Release v1.2.0"
-git push --atomic origin main develop --tags
-git push origin --delete release/1.2.0
-git branch -d release/1.2.0
-git checkout develop
+# 3. Tag the merge commit on main. The tag creates the GitHub Release, its notes the tag's CHANGELOG.md section.
+git switch main && git pull --ff-only
+git tag -a v1.2.0 <merge-commit> --cleanup=verbatim -m "Release v1.2.0"
+git push origin v1.2.0
 ```
+
+A hotfix starts from `main` (`hotfix/<name>-<ts>`), bumps the patch version and enters `main` through a squashed pull request; its tag is `Hotfix v<version>`. A back-merge pull request from `main` to `develop`, merged with a merge commit, then brings it into `develop`.
 
 ## Building & testing
 
-Packages target **.NET 10**. The integration tests start a Postgres container, so `dotnet test` needs Docker running.
+Packages target **.NET 10** and **.NET 11**. Build with the .NET 11 SDK, with the .NET 10 runtime installed for the `net10.0` tests.
 
 ```bash
 dotnet build -c Release
 dotnet test
 ```
 
-Shared build settings (target frameworks, package metadata, SourceLink, symbols) live in `Directory.Build.props` (including the single lockstep `VersionPrefix`); each project's `.csproj` only declares what is unique to it (`Description`, `PackageTags`).
+Shared build settings live in the `Directory.Build.props` files: the root holds the target frameworks and the single lockstep `VersionPrefix`, and `src/` the package metadata, SourceLink and symbols; each project's `.csproj` only declares what is unique to it (`Description`, `PackageTags`).

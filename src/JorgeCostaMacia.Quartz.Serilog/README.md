@@ -37,7 +37,7 @@ services
 
 ## Requirements
 
-The **.NET 10** SDK.
+The **.NET 10** or **.NET 11** SDK.
 
 Depends on [JorgeCostaMacia.Quartz](https://www.nuget.org/packages/JorgeCostaMacia.Quartz/), [Quartz](https://www.nuget.org/packages/Quartz/), [Serilog](https://www.nuget.org/packages/Serilog/) and the `Microsoft.Extensions` logging and dependency-injection abstractions.
 

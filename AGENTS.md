@@ -2,6 +2,10 @@
 
 Extensions for Quartz.NET — job-execution trace correlation, the clustered Postgres store with its execution history and hosted-scheduler defaults, and Serilog job and trigger listeners — each scoped to a single concern and shipped independently on NuGet under `JorgeCostaMacia.Quartz.*`. An independent project, not affiliated with Quartz.NET: the README says so, and the repo name must never read as the scheduler itself.
 
+## Features start with a plan
+
+Every `feat` and every breaking change starts with an OpenSpec change (`/create-plan` or `/openspec-propose`): specs and a `plan.md`, which a person approves before any code. Each run of `/implement-plan-phase` or `/openspec-apply-change` implements one phase in its own pull request, and the last phase archives the change. Fixes, chores and dependency updates do not need a plan. OpenSpec's skills live on each machine, not in the repository: on a new machine, run `openspec init --tools claude --scope global` once, and `openspec update` after each CLI update.
+
 ## Layout
 
 - `src/<Package>/` — one package per folder. `test/<Package>.Tests/` — its tests (fakes, fixtures and harnesses in `Support/`, the token of the run a required last parameter of every async helper), plus `<Package>.IntegrationTests/` where a suite needs a real dependency: `Quartz` (Postgres for the store configuration — Quartz 4 validates the schema on start, so nothing about it can be asserted from a fake) and `Quartz.Serilog` (a live in-memory scheduler, no container). `assets/` — icons + social preview.

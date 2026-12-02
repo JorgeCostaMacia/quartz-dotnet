@@ -1,4 +1,4 @@
-# Release: the GitHub Release of each vX.Y.Z tag the GitFlow finish pushes, its notes the tag's section of
+# Release: the GitHub Release of each vX.Y.Z tag pushed after a release, its notes the tag's section of
 # CHANGELOG.md (the shared github-release). Main already published the packages.
 name: Release
 

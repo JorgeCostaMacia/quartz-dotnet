@@ -6,7 +6,7 @@ And a **clustered Postgres store**, the same for every host that calls it, as on
 
 [![NuGet](https://img.shields.io/nuget/v/JorgeCostaMacia.Quartz.svg)](https://www.nuget.org/packages/JorgeCostaMacia.Quartz/)
 [![Downloads](https://img.shields.io/nuget/dt/JorgeCostaMacia.Quartz.svg)](https://www.nuget.org/packages/JorgeCostaMacia.Quartz/)
-[![Build](https://github.com/JorgeCostaMacia/quartz-dotnet/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/JorgeCostaMacia/quartz-dotnet/actions/workflows/main.yml)
+[![Build](https://github.com/JorgeCostaMacia/quartz-dotnet/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/JorgeCostaMacia/quartz-dotnet/actions/workflows/release.yml)
 [![License](https://img.shields.io/github/license/JorgeCostaMacia/quartz-dotnet.svg)](https://github.com/JorgeCostaMacia/quartz-dotnet/blob/main/LICENSE.txt)
 
 ---

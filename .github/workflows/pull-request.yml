@@ -17,4 +17,4 @@ concurrency:
 
 jobs:
   git-workflow:
-    uses: JorgeCostaMacia/github-workflows/.github/workflows/github-pull-request.yml@v1
+    uses: JorgeCostaMacia/github-workflows/.github/workflows/github-pull-request.yml@v3

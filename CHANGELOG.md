@@ -2,6 +2,13 @@
 
 Every released version, newest first. Each entry starts with what a consumer of these packages has to do, when there is something, then lists every change that reaches them. Changes to the docs, CI, tests or build alone are not listed. Up to 10.5.0, an entry listed only what to act on, and versions with nothing to act on were not listed.
 
+## [10.5.1](https://github.com/JorgeCostaMacia/quartz-dotnet/compare/v10.5.0...v10.5.1) (2026-12-03)
+
+
+### Fixed
+
+* **deps:** reference the packages of each target's own .NET ([#12](https://github.com/JorgeCostaMacia/quartz-dotnet/issues/12)) ([062ef62](https://github.com/JorgeCostaMacia/quartz-dotnet/commit/062ef6222cc44de10f2e153b5a7eb5c523f665ef))
+
 ## 10.5.0
 
 Built on Quartz 4.9, with Quartz's own .NET 11 assembly for the `net11.0` target. The API of these packages does not change.

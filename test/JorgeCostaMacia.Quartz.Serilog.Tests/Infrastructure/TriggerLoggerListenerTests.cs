@@ -1,3 +1,4 @@
+using JorgeCostaMacia.Quartz.Domain;
 using JorgeCostaMacia.Quartz.Serilog.Infrastructure;
 using JorgeCostaMacia.Quartz.Serilog.Tests.Support;
 using Microsoft.Extensions.Logging;
@@ -66,9 +67,65 @@ public sealed class TriggerLoggerListenerTests
         Assert.Equal("\"job-1\"", logEvent.Properties["Job"].ToString());
         // which scheduler missed it, from the scheduler Quartz passes in
         Assert.Equal($"\"{context.Scheduler.SchedulerName}\"", logEvent.Properties["Scheduler"].ToString());
-        // freshly minted — a misfire has no execution context
+        // nothing seeded: the trace is minted for the event
         Assert.True(logEvent.Properties.ContainsKey("AggregateId"));
     }
+
+    // Producers seed the trace on the job; the misfire logs that trace, not a fresh one.
+    [Fact]
+    public async Task TriggerMisfired_WithATraceOnTheJob_LogsThatTrace()
+    {
+        JobExecutionContextFake context = await JobExecutionContextFake.Create(TestContext.Current.CancellationToken);
+        JobTrace seeded = new JobTrace(Guid.NewGuid(), Guid.NewGuid());
+        IJobDetail job = JobBuilder.Create<JobExecutionContextFake.NoOpJob>()
+            .WithIdentity("job-2", "orders")
+            .StoreDurably()
+            .Build();
+        seeded.Put(job.JobDataMap);
+        await context.Scheduler.AddJob(job, AddJobOptions.Replacing, TestContext.Current.CancellationToken);
+        ITrigger trigger = TriggerBuilder.Create().ForJob(job).WithIdentity("trigger-2", "orders").Build();
+
+        await Listener().TriggerMisfired(trigger, context.Scheduler, TestContext.Current.CancellationToken);
+
+        LogEvent logEvent = Assert.Single(_sink.Events);
+        Assert.Equal(seeded.AggregateId, ((ScalarValue)logEvent.Properties["AggregateId"]).Value);
+        Assert.Equal(seeded.CorrelationId, ((ScalarValue)logEvent.Properties["CorrelationId"]).Value);
+    }
+
+    // The data is the job's map with the trigger's on top, the way a firing merges them, written as an object.
+    [Fact]
+    public async Task TriggerMisfired_LogsTheJobDataWithTheTriggersOnTop()
+    {
+        JobExecutionContextFake context = await JobExecutionContextFake.Create(TestContext.Current.CancellationToken);
+        IJobDetail job = JobBuilder.Create<JobExecutionContextFake.NoOpJob>()
+            .WithIdentity("job-2", "orders")
+            .UsingJobData("Topic", "orders.created")
+            .UsingJobData("Body", "from-the-job")
+            .StoreDurably()
+            .Build();
+        await context.Scheduler.AddJob(job, AddJobOptions.Replacing, TestContext.Current.CancellationToken);
+        ITrigger trigger = TriggerBuilder.Create()
+            .ForJob(job)
+            .WithIdentity("trigger-2", "orders")
+            .UsingJobData("Body", "from-the-trigger")
+            .Build();
+
+        await Listener().TriggerMisfired(trigger, context.Scheduler, TestContext.Current.CancellationToken);
+
+        LogEvent logEvent = Assert.Single(_sink.Events);
+        DictionaryValue data = Assert.IsType<DictionaryValue>(logEvent.Properties["JobData"]);
+        Assert.Equal(2, data.Elements.Count);
+        Assert.Equal("orders.created", Value(data, "Topic"));
+        Assert.Equal("from-the-trigger", Value(data, "Body"));
+        // the job and the trigger are left as they were
+        Assert.Equal("from-the-job", job.JobDataMap.GetString("Body"));
+        Assert.Single(trigger.JobDataMap);
+    }
+
+    private static object? Value(
+        DictionaryValue data,
+        string key
+    ) => ((ScalarValue)data.Elements.Single(element => Equals(element.Key.Value, key)).Value).Value;
 
     [Fact]
     public async Task TriggerComplete_LogsInformation_WithTheSchedulerInstruction()

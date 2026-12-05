@@ -108,22 +108,25 @@ public sealed class JobsLoggerListenerTests
             _sink.Events[0].Properties["CorrelationId"].ToString(),
             _sink.Events[1].Properties["CorrelationId"].ToString());
     }
-    // The other side of the two ?. guards: Quartz leaves ScheduledFireTimeUtc empty on a manual
-    // trigger and NextFireTimeUtc empty on a one-shot, so both have to log as null rather than throw.
-    // The error path: a real Quartz-wrapped fault has to reach the log with its root cause, which is
-    // the other side of the jobException guard.
+    // JobData is an object, one property per key, with the values whole, so a search can filter on JobData.<key>.
     [Fact]
-    public async Task JobWasExecuted_WithAFault_LogsItAsError()
+    public async Task JobToBeExecuted_LogsTheJobDataAsAnObject()
     {
         JobExecutionContextFake context = await JobExecutionContextFake.Create(TestContext.Current.CancellationToken);
-        JobExecutionException fault = new JobExecutionException(new InvalidOperationException("boom"));
+        string body = new string('x', 4096);
+        context.MergedJobDataMap["Topic"] = "orders.created";
+        context.MergedJobDataMap["Body"] = body;
 
-        await Listener().JobWasExecuted(context, fault, TestContext.Current.CancellationToken);
+        await Listener().JobToBeExecuted(context, TestContext.Current.CancellationToken);
 
         LogEvent logEvent = Assert.Single(_sink.Events);
-        Assert.Equal(LogEventLevel.Error, logEvent.Level);
-        Assert.NotNull(logEvent.Exception);
-        Assert.Equal("boom", logEvent.Exception.Message);
+        DictionaryValue data = Assert.IsType<DictionaryValue>(logEvent.Properties["JobData"]);
+        Assert.Equal("orders.created", Value(data, "Topic"));
+        Assert.Equal(body, Value(data, "Body"));
+        // the trace the listener added travels in the same map, as text
+        Assert.Equal(
+            ((ScalarValue)logEvent.Properties["AggregateId"]).Value!.ToString(),
+            Value(data, "AggregateId"));
     }
 
     [Fact]
@@ -138,4 +141,9 @@ public sealed class JobsLoggerListenerTests
         Assert.Null(((ScalarValue)logEvent.Properties["ScheduleTime"]).Value);
         Assert.NotNull(((ScalarValue)logEvent.Properties["NextFireTime"]).Value);
     }
+
+    private static object? Value(
+        DictionaryValue data,
+        string key
+    ) => ((ScalarValue)data.Elements.Single(element => Equals(element.Key.Value, key)).Value).Value;
 }

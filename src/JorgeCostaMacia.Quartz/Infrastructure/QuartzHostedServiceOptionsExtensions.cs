@@ -27,6 +27,8 @@ public static class QuartzHostedServiceOptionsExtensions
     /// <c>WaitForJobsToComplete</c>: a stop, a redeploy or a scale-down lets the running firings end
     /// instead of cutting them off half way. With the clustered store a cut-off firing would be recovered
     /// by another node anyway, but only for jobs that request recovery; this is what keeps the others whole.
+    /// The host still stops when its <c>HostOptions.ShutdownTimeout</c> (30 seconds by default) runs out, so a host
+    /// with longer jobs raises it.
     /// </para>
     /// </remarks>
     /// <example>

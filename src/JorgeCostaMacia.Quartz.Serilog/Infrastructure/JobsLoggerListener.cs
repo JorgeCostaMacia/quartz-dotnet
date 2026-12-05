@@ -116,7 +116,7 @@ public sealed class JobsLoggerListener : IJobListener
             new PropertyEnricher("TriggerGroup", context.Trigger.Key.Group),
             new PropertyEnricher("Job", context.JobDetail.Key.Name),
             new PropertyEnricher("JobGroup", context.JobDetail.Key.Group),
-            new PropertyEnricher("JobData", context.MergedJobDataMap, destructureObjects: true),
+            new PropertyEnricher("JobData", JobData.Of(context.MergedJobDataMap), destructureObjects: true),
             new PropertyEnricher("ScheduleTime", context.ScheduledFireTimeUtc?.UtcDateTime),
             new PropertyEnricher("FireTime", context.FireTimeUtc.UtcDateTime),
             new PropertyEnricher("NextFireTime", context.NextFireTimeUtc?.UtcDateTime),

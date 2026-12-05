@@ -1,3 +1,4 @@
+using JorgeCostaMacia.Quartz.Domain;
 using JorgeCostaMacia.Quartz.Infrastructure;
 using JorgeCostaMacia.Quartz.IntegrationTests.Support;
 using Microsoft.Extensions.Configuration;
@@ -44,7 +45,7 @@ public sealed class QuartzBuilderExtensionsIntegrationTests
     [Fact]
     public async Task WithPostgresDefaults_WithASchemaWithoutADot_AppendsItAndStoresJobDataAsStrings()
     {
-        ServiceProvider provider = Provider("orders-prefix");
+        await using ServiceProvider provider = Provider("orders-prefix");
 
         IScheduler scheduler = await provider.GetRequiredService<ISchedulerFactory>()
             .GetScheduler(TestContext.Current.CancellationToken);
@@ -52,7 +53,7 @@ public sealed class QuartzBuilderExtensionsIntegrationTests
         AdoJobStoreOptions options = provider.GetRequiredService<IOptions<AdoJobStoreOptions>>().Value;
         Assert.Equal($"{PostgreSqlFixture.Schema}.", options.TablePrefix);
         Assert.True(options.StoreJobDataAsStrings);
-        Assert.NotNull(scheduler);
+        Assert.True((await scheduler.GetMetadata(TestContext.Current.CancellationToken)).JobStoreClustered);
     }
 
     // What the store is for: a scheduled job survives in Postgres and comes back with its data. This is
@@ -91,7 +92,7 @@ public sealed class QuartzBuilderExtensionsIntegrationTests
     [Fact]
     public async Task WithPostgresDefaults_OnTheAdoStore_TurnsTheExecutionHistoryOn()
     {
-        ServiceProvider provider = Provider("orders-history-option");
+        await using ServiceProvider provider = Provider("orders-history-option");
 
         await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
@@ -130,6 +131,61 @@ public sealed class QuartzBuilderExtensionsIntegrationTests
         await scheduler.Shutdown(waitForJobsToComplete: true, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, rows);
+    }
+
+    // The store keeps job data as strings: a job that reads its trace and schedules a follow-up with its own map
+    // has that map accepted, and the follow-up reads the identifiers back as text.
+    [Fact]
+    public async Task WithPostgresDefaults_AJobThatReadsItsTrace_StoresItsMapAgain()
+    {
+        await using ServiceProvider provider = Provider("orders-trace");
+        IScheduler scheduler = await provider.GetRequiredService<ISchedulerFactory>()
+            .GetScheduler(TestContext.Current.CancellationToken);
+
+        IJobDetail job = JobBuilder.Create<TraceJob>().WithIdentity("trace-1", "orders").Build();
+        ITrigger trigger = TriggerBuilder.Create().ForJob(job).WithIdentity("trace-1", "orders").StartNow().Build();
+
+        await scheduler.ScheduleJob(job, trigger, cancellationToken: TestContext.Current.CancellationToken);
+        await scheduler.Start(TestContext.Current.CancellationToken);
+
+        IJobDetail? next = null;
+        for (int attempt = 0; attempt < 100 && next is null; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
+
+            next = await scheduler.GetJobDetail(TraceJob.Next, TestContext.Current.CancellationToken);
+        }
+
+        await scheduler.Shutdown(waitForJobsToComplete: true, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(next);
+        Assert.True(Guid.TryParse(next.JobDataMap.GetString(JobTrace.AggregateIdKey), out Guid aggregateId));
+        Assert.Equal(aggregateId.ToString(), next.JobDataMap.GetString(JobTrace.CorrelationIdKey));
+    }
+
+    /// <summary>
+    /// A job that reads its trace, then stores a follow-up job with its own merged map, the way a job that
+    /// reschedules itself does.
+    /// </summary>
+    internal sealed class TraceJob : IJob
+    {
+        public static readonly JobKey Next = new JobKey("trace-next", "orders");
+
+        public async ValueTask Execute(
+            IJobExecutionContext context,
+            CancellationToken cancellationToken
+        )
+        {
+            JobTrace.GetOrCreate(context);
+
+            IJobDetail next = JobBuilder.Create<NoOpJob>()
+                .WithIdentity(Next)
+                .UsingJobData(context.MergedJobDataMap)
+                .StoreDurably()
+                .Build();
+
+            await context.Scheduler.AddJob(next, AddJobOptions.Replacing, cancellationToken);
+        }
     }
 
     /// <summary>A job that does nothing: these tests assert persistence and its record, not the job.</summary>

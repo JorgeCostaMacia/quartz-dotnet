@@ -86,4 +86,34 @@ public sealed class QuartzBuilderExtensionsTests
 
         Assert.Contains("DoesNotExist", exception.Message);
     }
+
+    // A blank argument would only fail at the scheduler's start, as a prefix of "." or a nameless store.
+    [Theory]
+    [InlineData("", "Scheduler", "quartz", "instance")]
+    [InlineData(" ", "Scheduler", "quartz", "instance")]
+    [InlineData("orders", "", "quartz", "connection")]
+    [InlineData("orders", "Scheduler", "", "schema")]
+    [InlineData("orders", "Scheduler", "quartz.", "schema")]
+    public void WithPostgresDefaults_WithABadArgument_ThrowsNamingIt(
+        string instance,
+        string connection,
+        string schema,
+        string parameter
+    )
+    {
+        ServiceCollection services = new ServiceCollection();
+
+        ArgumentException exception = Assert.ThrowsAny<ArgumentException>(
+            () => services.AddQuartz(quartz => quartz.WithPostgresDefaults(instance, connection, schema)));
+
+        Assert.Equal(parameter, exception.ParamName);
+    }
+
+    [Fact]
+    public void WithPostgresDefaults_WithANullBuilder_Throws()
+        => Assert.Throws<ArgumentNullException>(
+            "builder",
+            () => global::JorgeCostaMacia.Quartz.Infrastructure.QuartzBuilderExtensions.WithPostgresDefaults(
+                null!,
+                "orders", "Scheduler", "quartz"));
 }

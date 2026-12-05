@@ -15,8 +15,9 @@ namespace JorgeCostaMacia.Quartz.Serilog.Infrastructure;
 /// <remarks>
 /// <para>
 /// A misfire is logged at <see cref="LogLevel.Error"/>: the trigger missed its scheduled time (the
-/// scheduler was down or thread-starved), which operators usually want to alert on. Since a misfire
-/// carries no execution context, its trace identifiers are freshly minted for the log event.
+/// scheduler was down or thread-starved), which operators usually want to alert on. A misfire
+/// carries no execution context, so its trace identifiers are read from the job's and the trigger's data,
+/// and only a missing one is minted for the log event.
 /// </para>
 /// <para>
 /// <see cref="VetoJobExecution"/> only observes — it always returns <see langword="false"/> (never
@@ -76,20 +77,23 @@ public sealed class TriggerLoggerListener : ITriggerListener
 
     /// <summary>
     /// Logs <c>TriggerMisfired</c> at <see cref="LogLevel.Error"/> — the trigger missed its scheduled
-    /// fire time. There is no execution context here, so the trace identifiers are freshly minted, and the
-    /// scheduler, trigger, job and data come from the trigger and the scheduler Quartz passes in; the
-    /// times, fire identity and retry state belong to a firing that never happened, so they are absent.
+    /// fire time. There is no execution context here, so the data is the job's map with the trigger's on top,
+    /// as a firing would merge them, and the trace identifiers are read from it with
+    /// <see cref="JobTrace.Read(JobDataMap)"/>: a trace the producer seeded on the job or the trigger is the
+    /// one logged, and only a missing one is minted. The scheduler, trigger and job come from what Quartz passes
+    /// in; the times, fire identity and retry state belong to a firing that never happened, so they are absent.
     /// </summary>
     /// <param name="trigger">The misfired trigger.</param>
     /// <param name="scheduler">The scheduler the trigger belongs to.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-    public ValueTask TriggerMisfired(
+    public async ValueTask TriggerMisfired(
         ITrigger trigger,
         IScheduler scheduler,
         CancellationToken cancellationToken = default
     )
     {
-        JobTrace trace = JobTrace.Create();
+        JobDataMap data = await MisfireData(trigger, scheduler, cancellationToken);
+        JobTrace trace = JobTrace.Read(data);
 
         using (LogContext.Push(
             new PropertyEnricher("AggregateId", trace.AggregateId),
@@ -99,12 +103,10 @@ public sealed class TriggerLoggerListener : ITriggerListener
             new PropertyEnricher("TriggerGroup", trigger.Key.Group),
             new PropertyEnricher("Job", trigger.JobKey.Name),
             new PropertyEnricher("JobGroup", trigger.JobKey.Group),
-            new PropertyEnricher("JobData", trigger.JobDataMap, destructureObjects: true)))
+            new PropertyEnricher("JobData", JobData.Of(data), destructureObjects: true)))
         {
             _logger.LogError("TriggerMisfired");
         }
-
-        return ValueTask.CompletedTask;
     }
 
     /// <summary>Logs <c>TriggerComplete</c> at <see cref="LogLevel.Information"/>, including the scheduler's resulting
@@ -154,6 +156,55 @@ public sealed class TriggerLoggerListener : ITriggerListener
         return ValueTask.CompletedTask;
     }
 
+    /// <summary>
+    /// The data of a misfired trigger: its job's map with the trigger's on top, the way a firing merges them.
+    /// When the store cannot give the job, the trigger's map alone, so the misfire is still logged.
+    /// </summary>
+    /// <param name="trigger">The misfired trigger.</param>
+    /// <param name="scheduler">The scheduler the trigger belongs to.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>A new map; neither the job's nor the trigger's is changed.</returns>
+    private static async ValueTask<JobDataMap> MisfireData(
+        ITrigger trigger,
+        IScheduler scheduler,
+        CancellationToken cancellationToken
+    )
+    {
+        JobDataMap data = new JobDataMap();
+
+        try
+        {
+            IJobDetail? job = await scheduler.GetJobDetail(trigger.JobKey, cancellationToken);
+
+            if (job is not null)
+            {
+                Copy(job.JobDataMap, data);
+            }
+        }
+        catch (SchedulerException)
+        {
+            // The store is unreachable: log the misfire with the data the trigger carries.
+        }
+
+        Copy(trigger.JobDataMap, data);
+
+        return data;
+    }
+
+    /// <summary>Copies every entry of one data map into another, replacing the keys it already holds.</summary>
+    /// <param name="from">The map to copy.</param>
+    /// <param name="to">The map to copy into.</param>
+    private static void Copy(
+        JobDataMap from,
+        JobDataMap to
+    )
+    {
+        foreach (KeyValuePair<string, object?> entry in from)
+        {
+            to[entry.Key] = entry.Value;
+        }
+    }
+
     /// <summary>Pushes the execution's variable data — trace identifiers, scheduler, job, trigger, data, times, fire
     /// identity, retry state and recovery state — into the log context, in a single native push.</summary>
     /// <param name="context">The execution context.</param>
@@ -170,7 +221,7 @@ public sealed class TriggerLoggerListener : ITriggerListener
             new PropertyEnricher("TriggerGroup", context.Trigger.Key.Group),
             new PropertyEnricher("Job", context.JobDetail.Key.Name),
             new PropertyEnricher("JobGroup", context.JobDetail.Key.Group),
-            new PropertyEnricher("JobData", context.MergedJobDataMap, destructureObjects: true),
+            new PropertyEnricher("JobData", JobData.Of(context.MergedJobDataMap), destructureObjects: true),
             new PropertyEnricher("ScheduleTime", context.ScheduledFireTimeUtc?.UtcDateTime),
             new PropertyEnricher("FireTime", context.FireTimeUtc.UtcDateTime),
             new PropertyEnricher("NextFireTime", context.NextFireTimeUtc?.UtcDateTime),

@@ -69,6 +69,20 @@ internal sealed class SchedulerHarness : IAsyncDisposable
         await WaitForAsync("TriggerComplete", cancellationToken);
     }
 
+    /// <summary>
+    /// Schedules the given job and trigger and waits until <c>TriggerComplete</c> is logged, the last event of a
+    /// firing.
+    /// </summary>
+    public async Task RunAsync(
+        IJobDetail job,
+        ITrigger trigger,
+        CancellationToken cancellationToken
+    )
+    {
+        await _scheduler.ScheduleJob(job, trigger, cancellationToken: cancellationToken);
+        await WaitForAsync("TriggerComplete", cancellationToken);
+    }
+
     private async Task WaitForAsync(
         string message,
         CancellationToken cancellationToken

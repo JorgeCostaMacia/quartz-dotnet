@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using JorgeCostaMacia.Quartz.Domain;
 using Quartz;
 
 namespace JorgeCostaMacia.Quartz.Serilog.IntegrationTests.Support;
@@ -23,5 +25,25 @@ internal sealed class ThrowingJob : IJob
         await Task.Yield();
 
         throw new InvalidOperationException("boom");
+    }
+}
+
+/// <summary>A job that reads its trace identifiers with <c>GetString</c> and keeps what it read.</summary>
+internal sealed class TraceReadingJob : IJob
+{
+    /// <summary>What the last execution read under each key.</summary>
+    public static readonly ConcurrentDictionary<string, string?> Read = new ConcurrentDictionary<string, string?>();
+
+    public ValueTask Execute(
+        IJobExecutionContext context,
+        CancellationToken cancellationToken
+    )
+    {
+        Read[JobTrace.AggregateIdKey] =
+            context.MergedJobDataMap.GetString(JobTrace.AggregateIdKey);
+        Read[JobTrace.CorrelationIdKey] =
+            context.MergedJobDataMap.GetString(JobTrace.CorrelationIdKey);
+
+        return ValueTask.CompletedTask;
     }
 }

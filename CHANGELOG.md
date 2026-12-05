@@ -2,6 +2,22 @@
 
 Every released version, newest first. Each entry starts with what a consumer of these packages has to do, when there is something, then lists every change that reaches them. Changes to the docs, CI, tests or build alone are not listed. Up to 10.5.0, an entry listed only what to act on, and versions with nothing to act on were not listed.
 
+## [10.6.0](https://github.com/JorgeCostaMacia/quartz-dotnet/compare/v10.5.1...v10.6.0) (2026-12-05)
+
+
+### Added
+
+* attach the Serilog listeners with AddSerilogListeners on the Quartz builder, and make AddSerilogContext obsolete ([aca41ca](https://github.com/JorgeCostaMacia/quartz-dotnet/commit/aca41ca477ff54a7af0e9b564c82ed6965935354))
+* make the trace keys public, and add JobTrace.Read and JobTrace.Put ([aca41ca](https://github.com/JorgeCostaMacia/quartz-dotnet/commit/aca41ca477ff54a7af0e9b564c82ed6965935354))
+
+
+### Fixed
+
+* keep the trace identifiers as text and never replace a value in the job data ([aca41ca](https://github.com/JorgeCostaMacia/quartz-dotnet/commit/aca41ca477ff54a7af0e9b564c82ed6965935354))
+* log the trace of a misfired trigger with the job's data ([aca41ca](https://github.com/JorgeCostaMacia/quartz-dotnet/commit/aca41ca477ff54a7af0e9b564c82ed6965935354))
+* reject a blank argument or a schema with a trailing dot in WithPostgresDefaults ([aca41ca](https://github.com/JorgeCostaMacia/quartz-dotnet/commit/aca41ca477ff54a7af0e9b564c82ed6965935354))
+* write JobData as an object, one property per key, so a search can filter on it ([aca41ca](https://github.com/JorgeCostaMacia/quartz-dotnet/commit/aca41ca477ff54a7af0e9b564c82ed6965935354))
+
 ## [10.5.1](https://github.com/JorgeCostaMacia/quartz-dotnet/compare/v10.5.0...v10.5.1) (2026-12-03)
 
 

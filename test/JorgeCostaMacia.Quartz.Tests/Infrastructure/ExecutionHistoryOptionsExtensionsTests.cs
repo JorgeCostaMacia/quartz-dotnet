@@ -31,7 +31,7 @@ public sealed class ExecutionHistoryOptionsExtensionsTests
 
     // The way a host uses it: the bounds reach the options the store reads.
     [Fact]
-    public void WithDefaults_ThroughAddQuartzExecutionHistory_ReachesTheStore()
+    public void WithDefaults_ThroughAddQuartzExecutionHistory_ReachesTheOptions()
     {
         ServiceCollection services = new ServiceCollection();
         services

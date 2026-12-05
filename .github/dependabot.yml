@@ -26,15 +26,22 @@ updates:
     commit-message:
       prefix: fix
       include: scope
-    # Directory.Packages.props keeps these on 11.x, and on 10.x for net10.0. A new major comes with its new target,
-    # by hand.
+    # Directory.Packages.props keeps the Microsoft.Extensions packages and Serilog.Extensions.Logging on 11.x, and on
+    # 10.x for net10.0: a new major comes with its new target, by hand. A major of Quartz or Serilog changes the API
+    # that consumers use, so it comes by hand too, as a breaking change.
     ignore:
-      - dependency-name: "Microsoft.AspNetCore.*"
-        update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "Serilog.Extensions.Logging"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "Quartz"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Serilog"
+        update-types: ["version-update:semver-major"]
+    # Quartz in a pull request of its own: a minor can need a migration of the store (4.6, 4.7 and 4.9 did), which
+    # its release notes say. When it does, the pull request is retitled feat(deps) and names the scripts to run.
     groups:
+      quartz:
+        patterns: ["Quartz"]
       packages:
         patterns: ["*"]

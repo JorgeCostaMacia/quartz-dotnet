@@ -18,26 +18,25 @@ dotnet add package JorgeCostaMacia.Quartz.Serilog
 ## Usage
 
 ```csharp
-using JorgeCostaMacia.Quartz.Serilog;
 using JorgeCostaMacia.Quartz.Serilog.Infrastructure;
 
-services
-    .AddSerilogContext()   // registers both listeners as singletons
-    .AddQuartz(q =>
-    {
-        // ... your scheduler/store configuration ...
-        q.AddJobListener<JobsLoggerListener>();
-        q.AddTriggerListener<TriggerLoggerListener>();
-    });
+builder.Services.AddQuartz(quartz => quartz
+    // ... your scheduler/store configuration ...
+    .AddSerilogListeners());   // attaches both listeners to every job and trigger
 ```
 
+Quartz creates both listeners from the container when it builds the scheduler, so they need no registration of their own. `AddSerilogContext()`, which registered them, is obsolete: Quartz never used those registrations, and it goes in the next major.
+
+The listeners write through `Microsoft.Extensions.Logging` and push their properties with Serilog's `LogContext`. The properties reach your sink only when the host routes its logging to Serilog (`AddSerilog`) and its logger has `Enrich.FromLogContext()`, as the [JorgeCostaMacia.Serilog](https://www.nuget.org/packages/JorgeCostaMacia.Serilog/) baseline does; with any other provider, only the fixed message is written.
+
 - **`JobsLoggerListener`** — `JobToBeExecuted` (Information), `JobExecutionVetoed` (Warning), `JobWasExecuted` (Information, or **Error with the root cause attached** when the job threw).
-- **`TriggerLoggerListener`** — `TriggerFired` / `TriggerComplete` (Information, with the scheduler's resulting instruction), `VetoJobExecution` (Information, never vetoes), `TriggerMisfired` (**Error** — the trigger missed its scheduled time; it carries the scheduler, trigger, job and data, with no firing times since it never fired), `TriggerRetriesExhausted` (**Warning, with the root cause attached** — a trigger with a retry policy gave up on a failed firing; the failure itself was already logged by `JobWasExecuted`).
+- **`TriggerLoggerListener`** — `TriggerFired` / `TriggerComplete` (Information, with the scheduler's resulting instruction), `VetoJobExecution` (Information, never vetoes), `TriggerMisfired` (**Error** — the trigger missed its scheduled time; it carries the scheduler, trigger, job, the data of the job with the trigger's on top, and the trace seeded on them, with no firing times since it never fired), `TriggerRetriesExhausted` (**Warning, with the root cause attached** — a trigger with a retry policy gave up on a failed firing; the failure itself was already logged by `JobWasExecuted`).
+- `JobData` is the data map as an object, one property per key, with the values whole, so a search can filter on `JobData.<key>`. It is everything the job carries: keep secrets out of the data of a job whose logs go where others can read them.
 - Every event carries `AggregateId`/`CorrelationId` from [`JobTrace`](https://www.nuget.org/packages/JorgeCostaMacia.Quartz/) — idempotent get-or-create on the firing's own data map, so your own listeners (e.g. event publishers) read the same pair with `JobTrace.GetOrCreate(context)`, in any order.
 
 ## Requirements
 
-The **.NET 10** or **.NET 11** SDK.
+A project on **.NET 10** or **.NET 11**.
 
 Depends on [JorgeCostaMacia.Quartz](https://www.nuget.org/packages/JorgeCostaMacia.Quartz/), [Quartz](https://www.nuget.org/packages/Quartz/), [Serilog](https://www.nuget.org/packages/Serilog/) and the `Microsoft.Extensions` logging and dependency-injection abstractions.
 

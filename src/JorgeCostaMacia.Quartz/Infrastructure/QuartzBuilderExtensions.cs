@@ -37,13 +37,17 @@ public static class QuartzBuilderExtensions
     /// holding them, and Quartz 4 validates their presence when the scheduler starts.
     /// </param>
     /// <returns>The same <paramref name="builder"/>, for chaining.</returns>
-    /// <exception cref="System.ArgumentException">
-    /// Thrown when the scheduler starts and the host has not referenced <c>Npgsql</c>: Quartz resolves
-    /// its ADO provider by name at runtime, and this package depends on <c>Quartz</c> alone.
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="instance"/>, <paramref name="connection"/> or <paramref name="schema"/> is null, empty or
+    /// white space, or <paramref name="schema"/> ends with a dot.
     /// </exception>
     /// <remarks>
     /// Clustering is on, which is what lets several replicas share one store without firing a trigger
-    /// twice; it requires the rows' instance ids to differ, hence the machine name. Job data is stored as
+    /// twice; it requires the rows' instance ids to differ, hence the machine name. In a container the machine
+    /// name is the container's hostname, so it is unique per replica and the same after a restart, which lets a
+    /// restarted node take its own state back at once. It assumes one scheduler process per machine or container:
+    /// two processes of the same scheduler on one host would share an id. Job data is stored as
     /// strings rather than a serialized blob — the setting Quartz 3 called <c>UseProperties</c> — so the
     /// tables stay readable and a payload written by one version can be read by the next.
     /// <para>
@@ -58,6 +62,11 @@ public static class QuartzBuilderExtensions
     /// <c>4.7</c> script, and one created before 4.9 its <c>4.9</c> scripts, the history ones included; the
     /// start fails naming whatever has not been run.
     /// </para>
+    /// <para>
+    /// Quartz resolves its ADO provider by name when the scheduler starts, and this package depends on
+    /// <c>Quartz</c> alone: a host that has not referenced <c>Npgsql</c> fails its start with an
+    /// <see cref="ArgumentException"/>.
+    /// </para>
     /// </remarks>
     public static IQuartzBuilder WithPostgresDefaults(
         this IQuartzBuilder builder,
@@ -66,6 +75,18 @@ public static class QuartzBuilderExtensions
         string schema
     )
     {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(instance);
+        ArgumentException.ThrowIfNullOrWhiteSpace(connection);
+        ArgumentException.ThrowIfNullOrWhiteSpace(schema);
+
+        if (schema.EndsWith('.'))
+        {
+            throw new ArgumentException(
+                "The schema is given without its trailing dot, which is appended here.",
+                nameof(schema));
+        }
+
         builder
             .ConfigureScheduler(options =>
             {

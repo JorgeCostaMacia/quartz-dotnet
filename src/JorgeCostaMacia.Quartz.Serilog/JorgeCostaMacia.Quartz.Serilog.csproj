@@ -16,8 +16,4 @@
 		<PackageReference Include="Serilog" />
 	</ItemGroup>
 
-	<ItemGroup>
-		<InternalsVisibleTo Include="JorgeCostaMacia.Quartz.Serilog.Tests" />
-	</ItemGroup>
-
 </Project>

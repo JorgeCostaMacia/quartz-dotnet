@@ -5,7 +5,7 @@ namespace JorgeCostaMacia.Quartz.Serilog.IntegrationTests.Infrastructure;
 
 public sealed class JobsLoggerListenerIntegrationTests
 {
-    [Fact]
+    [Fact(Timeout = TestTimeout.Milliseconds)]
     public async Task SuccessfulJob_LogsBothCallbacks_WithTheContextQuartzActuallyPopulates()
     {
         await using SchedulerHarness harness = await SchedulerHarness.StartAsync(TestContext.Current.CancellationToken);
@@ -44,7 +44,7 @@ public sealed class JobsLoggerListenerIntegrationTests
             ((ScalarValue)was.Properties["AggregateId"]).Value);
     }
 
-    [Fact]
+    [Fact(Timeout = TestTimeout.Milliseconds)]
     public async Task ThrowingJob_LogsError_WithTheRootCause()
     {
         await using SchedulerHarness harness = await SchedulerHarness.StartAsync(TestContext.Current.CancellationToken);

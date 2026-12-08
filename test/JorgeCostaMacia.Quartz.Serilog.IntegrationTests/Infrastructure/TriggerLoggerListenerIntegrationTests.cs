@@ -7,7 +7,7 @@ namespace JorgeCostaMacia.Quartz.Serilog.IntegrationTests.Infrastructure;
 
 public sealed class TriggerLoggerListenerIntegrationTests
 {
-    [Fact]
+    [Fact(Timeout = TestTimeout.Milliseconds)]
     public async Task Trigger_FiresAndCompletes_WithTheSchedulerInstructionAndNoNextFire()
     {
         await using SchedulerHarness harness = await SchedulerHarness.StartAsync(TestContext.Current.CancellationToken);
@@ -35,7 +35,7 @@ public sealed class TriggerLoggerListenerIntegrationTests
 
     // A trigger that starts in the past misfires. The misfire logs the trace the producer seeded on the job, the
     // same trace every callback of the firing that follows logs, and the job reads it back as text.
-    [Fact]
+    [Fact(Timeout = TestTimeout.Milliseconds)]
     public async Task Misfire_WithATraceSeededOnTheJob_LogsItOnEveryEvent()
     {
         await using SchedulerHarness harness = await SchedulerHarness.StartAsync(TestContext.Current.CancellationToken);
@@ -66,7 +66,7 @@ public sealed class TriggerLoggerListenerIntegrationTests
 
     // With nothing seeded, the trigger listener mints the trace on TriggerFired, and the job listener and the job
     // itself read the same one: the job gets it as text.
-    [Fact]
+    [Fact(Timeout = TestTimeout.Milliseconds)]
     public async Task Firing_WithNoTrace_SharesTheMintedTraceWithTheJobListenerAndTheJob()
     {
         await using SchedulerHarness harness = await SchedulerHarness.StartAsync(TestContext.Current.CancellationToken);

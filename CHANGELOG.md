@@ -6,7 +6,7 @@ Every released version, newest first. Each entry starts with what a consumer of 
 
 `JobData` in the log events of the listeners is now an object, one property per key, where it was a list of `{Key, Value}` pairs. A query, a dashboard or an alert that read the list reads `JobData.<key>` now.
 
-The trace identifiers that the listeners add to the data of a firing are now text. A job that read them with `Get<Guid>` or a cast reads them with `JobTrace.GetOrCreate(context)` or `GetString`.
+The trace identifiers that the listeners add to the data of a firing are now text. A job that read them with a cast reads them with `JobTrace.GetOrCreate(context)`, `Get<Guid>` or `GetString`.
 
 `AddSerilogContext()` is obsolete and goes in the next major. Replace it, with the `q.AddJobListener<JobsLoggerListener>()` and `q.AddTriggerListener<TriggerLoggerListener>()` calls, by `q.AddSerilogListeners()` inside `AddQuartz`.
 

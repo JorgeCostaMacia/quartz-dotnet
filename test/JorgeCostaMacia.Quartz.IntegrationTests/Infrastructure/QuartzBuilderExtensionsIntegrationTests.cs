@@ -61,7 +61,8 @@ public sealed class QuartzBuilderExtensionsIntegrationTests
     [Fact(Timeout = TestTimeout.Milliseconds)]
     public async Task WithPostgresDefaults_OnASharedStore_PersistsAJobAndItsDataAcrossSchedulers()
     {
-        IScheduler first = await Provider("orders-persist").GetRequiredService<ISchedulerFactory>()
+        await using ServiceProvider firstProvider = Provider("orders-persist");
+        IScheduler first = await firstProvider.GetRequiredService<ISchedulerFactory>()
             .GetScheduler(TestContext.Current.CancellationToken);
 
         IJobDetail job = JobBuilder.Create<NoOpJob>()
@@ -78,7 +79,8 @@ public sealed class QuartzBuilderExtensionsIntegrationTests
         await first.ScheduleJob(job, trigger, cancellationToken: TestContext.Current.CancellationToken);
 
         // A second scheduler over the same store reads what the first wrote — the point of persistence.
-        IScheduler second = await Provider("orders-persist").GetRequiredService<ISchedulerFactory>()
+        await using ServiceProvider secondProvider = Provider("orders-persist");
+        IScheduler second = await secondProvider.GetRequiredService<ISchedulerFactory>()
             .GetScheduler(TestContext.Current.CancellationToken);
 
         IJobDetail? stored = await second.GetJobDetail(
@@ -105,7 +107,8 @@ public sealed class QuartzBuilderExtensionsIntegrationTests
     public async Task WithPostgresDefaults_AfterAJobRuns_RecordsItInTheHistoryTable()
     {
         const string instance = "orders-history-row";
-        IScheduler scheduler = await Provider(instance).GetRequiredService<ISchedulerFactory>()
+        await using ServiceProvider provider = Provider(instance);
+        IScheduler scheduler = await provider.GetRequiredService<ISchedulerFactory>()
             .GetScheduler(TestContext.Current.CancellationToken);
 
         IJobDetail job = JobBuilder.Create<NoOpJob>().WithIdentity("history-1", "orders").Build();

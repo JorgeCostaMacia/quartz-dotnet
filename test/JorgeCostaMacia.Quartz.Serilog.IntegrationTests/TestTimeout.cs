@@ -6,6 +6,6 @@ namespace JorgeCostaMacia.Quartz.Serilog.IntegrationTests;
 /// </summary>
 internal static class TestTimeout
 {
-    /// <summary>Three minutes: the tests wait for a container and a few fires, which take seconds on a CI runner.</summary>
+    /// <summary>Three minutes: the tests wait for a few fires of an in-memory scheduler, which take seconds on a CI runner.</summary>
     public const int Milliseconds = 180000;
 }

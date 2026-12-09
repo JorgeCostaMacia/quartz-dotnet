@@ -30,7 +30,7 @@ A fix for an old major goes to a `release/<major>.x` branch, as `git-workflow` s
 
 ## Building & testing
 
-Packages target **.NET 10** and **.NET 11**. Build with the .NET 11 SDK, with the .NET 10 runtime installed for the `net10.0` tests.
+Packages target **.NET 10** and **.NET 11**. Build with the .NET 11 SDK, with the .NET 10 runtime installed for the `net10.0` tests. The integration tests of the store start a Postgres container, so `dotnet test` needs Docker running.
 
 ```bash
 dotnet build -c Release

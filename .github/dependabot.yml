@@ -1,7 +1,9 @@
 # Dependabot: proposes updates as pull requests to main, one grouped pull request per ecosystem and week. The cooldown
 # keeps a 3-day wait, like the package age of build-dotnet. The prefix makes each title a Conventional Commit:
 # `ci(deps): …` for the workflows, which change nothing for consumers, and `fix(deps): …` for
-# Directory.Packages.props, which reaches them through the packages, so it makes a release.
+# Directory.Packages.props, which reaches them through the packages, so it makes a release. The packages that only the
+# tests use come in a group of their own; retitle that pull request to `build(deps): …`, which makes no release,
+# before merging it.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -43,5 +45,7 @@ updates:
     groups:
       quartz:
         patterns: ["Quartz"]
+      tests:
+        patterns: ["xunit*", "Testcontainers*", "Npgsql"]
       packages:
         patterns: ["*"]

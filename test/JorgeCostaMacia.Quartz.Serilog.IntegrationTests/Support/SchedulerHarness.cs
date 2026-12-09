@@ -30,7 +30,11 @@ internal sealed class SchedulerHarness : IAsyncDisposable
 
     /// <summary>Starts a scheduler with both listeners registered over a fresh capturing sink.</summary>
     /// <param name="cancellationToken">The run's token, passed on to the scheduler's build and start.</param>
-    public static async Task<SchedulerHarness> StartAsync(CancellationToken cancellationToken)
+    /// <param name="threads">The scheduler's threads: more than one lets a firing come due while another runs.</param>
+    public static async Task<SchedulerHarness> StartAsync(
+        CancellationToken cancellationToken,
+        int threads = 1
+    )
     {
         CapturingSink sink = new CapturingSink();
         ILoggerFactory loggerFactory = new SerilogLoggerFactory(
@@ -39,7 +43,7 @@ internal sealed class SchedulerHarness : IAsyncDisposable
         IScheduler scheduler = await QuartzSchedulerBuilder
             .Create(quartz => quartz
                 .ConfigureScheduler(options => options.InstanceName = $"itest-{Guid.NewGuid():N}")
-                .UseDefaultThreadPool(1)
+                .UseDefaultThreadPool(threads)
                 .UseInMemoryStore())
             .BuildScheduler(cancellationToken);
 
@@ -81,6 +85,18 @@ internal sealed class SchedulerHarness : IAsyncDisposable
     {
         await _scheduler.ScheduleJob(job, trigger, cancellationToken: cancellationToken);
         await WaitForAsync("TriggerComplete", cancellationToken);
+    }
+
+    /// <summary>Schedules the given job and trigger and waits until <paramref name="message"/> is logged.</summary>
+    public async Task RunUntilAsync(
+        IJobDetail job,
+        ITrigger trigger,
+        string message,
+        CancellationToken cancellationToken
+    )
+    {
+        await _scheduler.ScheduleJob(job, trigger, cancellationToken: cancellationToken);
+        await WaitForAsync(message, cancellationToken);
     }
 
     private async Task WaitForAsync(

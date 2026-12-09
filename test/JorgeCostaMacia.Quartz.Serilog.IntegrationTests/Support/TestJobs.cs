@@ -13,6 +13,15 @@ internal sealed class DelayJob : IJob
     ) => await Task.Delay(TimeSpan.FromMilliseconds(30), cancellationToken);
 }
 
+/// <summary>A job that runs for three seconds, longer than the interval of the trigger that overlaps it.</summary>
+internal sealed class SlowJob : IJob
+{
+    public async ValueTask Execute(
+        IJobExecutionContext context,
+        CancellationToken cancellationToken
+    ) => await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+}
+
 /// <summary>A job that throws a plain exception, so the listener's error path sees a real Quartz-wrapped
 /// fault.</summary>
 internal sealed class ThrowingJob : IJob

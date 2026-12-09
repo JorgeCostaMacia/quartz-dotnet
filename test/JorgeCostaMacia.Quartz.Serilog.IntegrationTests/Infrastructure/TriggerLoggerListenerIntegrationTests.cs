@@ -64,6 +64,32 @@ public sealed class TriggerLoggerListenerIntegrationTests
         Assert.Equal(seeded.CorrelationId.ToString(), TraceReadingJob.Read[JobTrace.CorrelationIdKey]);
     }
 
+    // A job that runs longer than the interval of its Skip trigger: the firings that come due while it runs are
+    // dropped, and each one is logged as skipped, not as misfired.
+    [Fact(Timeout = TestTimeout.Milliseconds)]
+    public async Task Overlap_WithTheSkipPolicy_LogsTheDroppedFiringAsSkipped()
+    {
+        await using SchedulerHarness harness = await SchedulerHarness.StartAsync(
+            TestContext.Current.CancellationToken,
+            threads: 4);
+        IJobDetail job = JobBuilder.Create<SlowJob>().WithIdentity("job-slow", "orders").Build();
+        ITrigger trigger = TriggerBuilder.Create()
+            .ForJob(job)
+            .WithIdentity("trigger-slow", "orders")
+            .StartNow()
+            .WithSimpleSchedule(schedule => schedule.WithInterval(TimeSpan.FromSeconds(1)).RepeatForever())
+            .WithOverlapPolicy(OverlapPolicy.Skip)
+            .Build();
+
+        await harness.RunUntilAsync(job, trigger, "TriggerSkipped", TestContext.Current.CancellationToken);
+
+        IReadOnlyList<LogEvent> events = harness.Sink.Snapshot();
+        LogEvent skipped = events.First(logEvent => logEvent.MessageTemplate.Text == "TriggerSkipped");
+        Assert.Equal(LogEventLevel.Warning, skipped.Level);
+        Assert.Equal("\"trigger-slow\"", skipped.Properties["Trigger"].ToString());
+        Assert.DoesNotContain(events, logEvent => logEvent.MessageTemplate.Text == "TriggerMisfired");
+    }
+
     // With nothing seeded, the trigger listener mints the trace on TriggerFired, and the job listener and the job
     // itself read the same one: the job gets it as text.
     [Fact(Timeout = TestTimeout.Milliseconds)]

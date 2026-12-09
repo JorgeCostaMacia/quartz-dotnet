@@ -2,13 +2,14 @@ using JorgeCostaMacia.Quartz.Domain;
 using Microsoft.Extensions.Logging;
 using Quartz;
 using Serilog.Context;
+using Serilog.Core;
 using Serilog.Core.Enrichers;
 
 namespace JorgeCostaMacia.Quartz.Serilog.Infrastructure;
 
 /// <summary>
 /// Quartz trigger listener that logs every trigger transition with a <b>fixed, low-cardinality
-/// message</b> (<c>TriggerFired</c> / <c>VetoJobExecution</c> / <c>TriggerMisfired</c> /
+/// message</b> (<c>TriggerFired</c> / <c>VetoJobExecution</c> / <c>TriggerMisfired</c> / <c>TriggerSkipped</c> /
 /// <c>TriggerRetriesExhausted</c> / <c>TriggerComplete</c>) and pushes everything variable — scheduler,
 /// job, trigger, data, times and the <see cref="JobTrace"/> identifiers — through the Serilog log context.
 /// </summary>
@@ -92,20 +93,31 @@ public sealed class TriggerLoggerListener : ITriggerListener
         CancellationToken cancellationToken = default
     )
     {
-        JobDataMap data = await MisfireData(trigger, scheduler, cancellationToken);
-        JobTrace trace = JobTrace.Read(data);
-
-        using (LogContext.Push(
-            new PropertyEnricher("AggregateId", trace.AggregateId),
-            new PropertyEnricher("CorrelationId", trace.CorrelationId),
-            new PropertyEnricher("Scheduler", scheduler.SchedulerName),
-            new PropertyEnricher("Trigger", trigger.Key.Name),
-            new PropertyEnricher("TriggerGroup", trigger.Key.Group),
-            new PropertyEnricher("Job", trigger.JobKey.Name),
-            new PropertyEnricher("JobGroup", trigger.JobKey.Group),
-            new PropertyEnricher("JobData", JobData.Of(data), destructureObjects: true)))
+        using (LogContext.Push(await UnfiredProperties(trigger, scheduler, cancellationToken)))
         {
             _logger.LogError("TriggerMisfired");
+        }
+    }
+
+    /// <summary>
+    /// Logs <c>TriggerSkipped</c> at <see cref="LogLevel.Warning"/> — a firing of a trigger with
+    /// <see cref="OverlapPolicy.Skip"/> came due while an earlier firing still ran, and was dropped. The application
+    /// chose to skip, but the event says that the job runs longer than its interval. Nothing ran, so the data is the
+    /// same as for <see cref="TriggerMisfired"/>, and <c>ScheduleTime</c> is the firing that did not run.
+    /// </summary>
+    /// <param name="trigger">The trigger, as it was when the firing was dropped.</param>
+    /// <param name="scheduler">The scheduler the trigger belongs to.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    public async ValueTask TriggerSkipped(
+        ITrigger trigger,
+        IScheduler scheduler,
+        CancellationToken cancellationToken = default
+    )
+    {
+        using (LogContext.Push(await UnfiredProperties(trigger, scheduler, cancellationToken)))
+        using (LogContext.PushProperty("ScheduleTime", trigger.NextFireTimeUtc?.UtcDateTime))
+        {
+            _logger.LogWarning("TriggerSkipped");
         }
     }
 
@@ -157,10 +169,41 @@ public sealed class TriggerLoggerListener : ITriggerListener
     }
 
     /// <summary>
-    /// The data of a misfired trigger: its job's map with the trigger's on top, the way a firing merges them.
-    /// When the store cannot give the job, the trigger's map alone, so the misfire is still logged.
+    /// The properties of a firing that did not run (a misfire or a skip): the trace read from the data with
+    /// <see cref="JobTrace.Read(JobDataMap)"/>, the scheduler, the trigger, the job and the data. The caller pushes
+    /// them: the log context flows into an awaited method, never back out of it.
     /// </summary>
-    /// <param name="trigger">The misfired trigger.</param>
+    /// <param name="trigger">The trigger whose firing did not run.</param>
+    /// <param name="scheduler">The scheduler the trigger belongs to.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>The enrichers to push.</returns>
+    private static async ValueTask<ILogEventEnricher[]> UnfiredProperties(
+        ITrigger trigger,
+        IScheduler scheduler,
+        CancellationToken cancellationToken
+    )
+    {
+        JobDataMap data = await MisfireData(trigger, scheduler, cancellationToken);
+        JobTrace trace = JobTrace.Read(data);
+
+        return new ILogEventEnricher[]
+        {
+            new PropertyEnricher("AggregateId", trace.AggregateId),
+            new PropertyEnricher("CorrelationId", trace.CorrelationId),
+            new PropertyEnricher("Scheduler", scheduler.SchedulerName),
+            new PropertyEnricher("Trigger", trigger.Key.Name),
+            new PropertyEnricher("TriggerGroup", trigger.Key.Group),
+            new PropertyEnricher("Job", trigger.JobKey.Name),
+            new PropertyEnricher("JobGroup", trigger.JobKey.Group),
+            new PropertyEnricher("JobData", JobData.Of(data), destructureObjects: true)
+        };
+    }
+
+    /// <summary>
+    /// The data of a trigger whose firing did not run: its job's map with the trigger's on top, the way a firing
+    /// merges them. When the store cannot give the job, the trigger's map alone, so the event is still logged.
+    /// </summary>
+    /// <param name="trigger">The trigger whose firing did not run.</param>
     /// <param name="scheduler">The scheduler the trigger belongs to.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <returns>A new map; neither the job's nor the trigger's is changed.</returns>

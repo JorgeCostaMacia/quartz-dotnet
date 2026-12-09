@@ -2,6 +2,13 @@
 
 Every released version, newest first. Each entry starts with what a consumer of these packages has to do, when there is something, then lists every change that reaches them. Changes to the docs, CI, tests or build alone are not listed. Up to 10.5.0, an entry listed only what to act on, and versions with nothing to act on were not listed.
 
+## [10.7.1](https://github.com/JorgeCostaMacia/quartz-dotnet/compare/v10.7.0...v10.7.1) (2026-12-09)
+
+
+### Fixed
+
+* **deps:** bump Serilog to 4.4.2, Serilog.Extensions.Logging to 11.0.1 and Microsoft.Extensions.* to 11.0.1 and 10.0.16 ([#25](https://github.com/JorgeCostaMacia/quartz-dotnet/issues/25)) ([b597113](https://github.com/JorgeCostaMacia/quartz-dotnet/commit/b597113cffcc66c0dd949e087e8031e1cbd34d5f))
+
 ## [10.7.0](https://github.com/JorgeCostaMacia/quartz-dotnet/compare/v10.6.0...v10.7.0) (2026-12-09)
 
 

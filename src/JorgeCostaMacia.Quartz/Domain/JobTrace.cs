@@ -8,11 +8,12 @@ namespace JorgeCostaMacia.Quartz.Domain;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="GetOrCreate(IJobExecutionContext)"/> is the single place where the pair is minted and
-/// stored: it reads the identifiers from the firing's data map, creates the missing ones, and puts
-/// them back — so job listeners, trigger listeners, event publishers and the job itself all converge
-/// on the same identifiers <b>regardless of who runs first</b>. The get-or-create is idempotent:
-/// there is no registration-order contract between observers.
+/// <see cref="GetOrCreate(IJobExecutionContext)"/> is the single place that stores the pair in an execution: it
+/// reads the identifiers from the firing's data map, creates the missing ones, and puts them back — so job
+/// listeners, trigger listeners, event publishers and the job itself all converge on the same identifiers
+/// <b>regardless of who runs first</b>. The get-or-create is idempotent: there is no registration-order contract
+/// between observers. <see cref="Create"/> mints a pair for a producer to seed on a job, and
+/// <see cref="Read(JobDataMap)"/> completes a pair for its caller alone, writing nothing.
 /// </para>
 /// <para>
 /// The identifiers live in a <see cref="JobDataMap"/> under the <see cref="AggregateIdKey"/> and

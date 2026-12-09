@@ -3,6 +3,7 @@ using JorgeCostaMacia.Quartz.Serilog.Infrastructure;
 using JorgeCostaMacia.Quartz.Serilog.Tests.Support;
 using Microsoft.Extensions.Logging;
 using Quartz;
+using Quartz.Extensibility;
 using Serilog;
 using Serilog.Events;
 using Serilog.Extensions.Logging;
@@ -86,6 +87,46 @@ public sealed class TriggerLoggerListenerTests
         ITrigger trigger = TriggerBuilder.Create().ForJob(job).WithIdentity("trigger-2", "orders").Build();
 
         await Listener().TriggerMisfired(trigger, context.Scheduler, TestContext.Current.CancellationToken);
+
+        LogEvent logEvent = Assert.Single(_sink.Events);
+        Assert.Equal(seeded.AggregateId, ((ScalarValue)logEvent.Properties["AggregateId"]).Value);
+        Assert.Equal(seeded.CorrelationId, ((ScalarValue)logEvent.Properties["CorrelationId"]).Value);
+    }
+
+    // A firing that OverlapPolicy.Skip dropped: the trigger's next fire time is the firing that did not run.
+    [Fact]
+    public async Task TriggerSkipped_LogsWarning_WithTheFiringThatDidNotRun()
+    {
+        JobExecutionContextFake context = await JobExecutionContextFake.Create(TestContext.Current.CancellationToken);
+        DateTimeOffset dropped = new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
+        ((IMutableTrigger)context.Trigger).NextFireTimeUtc = dropped;
+
+        await Listener().TriggerSkipped(context.Trigger, context.Scheduler, TestContext.Current.CancellationToken);
+
+        LogEvent logEvent = Assert.Single(_sink.Events);
+        Assert.Equal("TriggerSkipped", logEvent.MessageTemplate.Text);
+        Assert.Equal(LogEventLevel.Warning, logEvent.Level);
+        Assert.Equal("\"trigger-1\"", logEvent.Properties["Trigger"].ToString());
+        Assert.Equal("\"job-1\"", logEvent.Properties["Job"].ToString());
+        Assert.Equal($"\"{context.Scheduler.SchedulerName}\"", logEvent.Properties["Scheduler"].ToString());
+        Assert.Equal(dropped.UtcDateTime, ((ScalarValue)logEvent.Properties["ScheduleTime"]).Value);
+    }
+
+    // Producers seed the trace on the job; the skip logs that trace, as the misfire does.
+    [Fact]
+    public async Task TriggerSkipped_WithATraceOnTheJob_LogsThatTrace()
+    {
+        JobExecutionContextFake context = await JobExecutionContextFake.Create(TestContext.Current.CancellationToken);
+        JobTrace seeded = new JobTrace(Guid.NewGuid(), Guid.NewGuid());
+        IJobDetail job = JobBuilder.Create<JobExecutionContextFake.NoOpJob>()
+            .WithIdentity("job-2", "orders")
+            .StoreDurably()
+            .Build();
+        seeded.Put(job.JobDataMap);
+        await context.Scheduler.AddJob(job, AddJobOptions.Replacing, TestContext.Current.CancellationToken);
+        ITrigger trigger = TriggerBuilder.Create().ForJob(job).WithIdentity("trigger-2", "orders").Build();
+
+        await Listener().TriggerSkipped(trigger, context.Scheduler, TestContext.Current.CancellationToken);
 
         LogEvent logEvent = Assert.Single(_sink.Events);
         Assert.Equal(seeded.AggregateId, ((ScalarValue)logEvent.Properties["AggregateId"]).Value);

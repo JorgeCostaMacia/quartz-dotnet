@@ -9,8 +9,9 @@ namespace JorgeCostaMacia.Quartz.Serilog.Infrastructure;
 internal static class SerilogInfrastructureContext
 {
     /// <summary>
-    /// Registers the <see cref="JobsLoggerListener"/> and <see cref="TriggerLoggerListener"/> as
-    /// singletons, ready to be attached to Quartz (<c>AddJobListener</c> / <c>AddTriggerListener</c>).
+    /// Registers the <see cref="JobsLoggerListener"/> and <see cref="TriggerLoggerListener"/> as singletons, kept
+    /// only for the obsolete <see cref="SerilogContext"/> until the next major. Quartz never uses these
+    /// registrations: it creates the listeners that <c>AddSerilogListeners</c> attaches.
     /// </summary>
     /// <param name="services">The <see cref="IServiceCollection"/> to add the services to.</param>
     /// <returns>The same <see cref="IServiceCollection"/> instance so that additional calls can be chained.</returns>

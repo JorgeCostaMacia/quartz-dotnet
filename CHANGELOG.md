@@ -2,6 +2,18 @@
 
 Every released version, newest first. Each entry starts with what a consumer of these packages has to do, when there is something, then lists every change that reaches them. Changes to the docs, CI, tests or build alone are not listed. Up to 10.5.0, an entry listed only what to act on, and versions with nothing to act on were not listed.
 
+## [10.7.0](https://github.com/JorgeCostaMacia/quartz-dotnet/compare/v10.6.0...v10.7.0) (2026-12-09)
+
+
+### Added
+
+* log a firing that the overlap policy skips, as TriggerSkipped ([a84a417](https://github.com/JorgeCostaMacia/quartz-dotnet/commit/a84a4178aa3f6064ebd003eb97e5b42e595f9bec))
+
+
+### Fixed
+
+* correct the JobTrace docs on where a trace is minted ([a84a417](https://github.com/JorgeCostaMacia/quartz-dotnet/commit/a84a4178aa3f6064ebd003eb97e5b42e595f9bec))
+
 ## [10.6.0](https://github.com/JorgeCostaMacia/quartz-dotnet/compare/v10.5.1...v10.6.0) (2026-12-05)
 
 `JobData` in the log events of the listeners is now an object, one property per key, where it was a list of `{Key, Value}` pairs. A query, a dashboard or an alert that read the list reads `JobData.<key>` now.

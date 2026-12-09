@@ -14,11 +14,11 @@
 		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
 		<PackageVersion Include="Npgsql" Version="11.0.0" />
 		<PackageVersion Include="Quartz" Version="4.9.2" />
-		<PackageVersion Include="Serilog" Version="4.4.1" />
-		<PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.0" />
+		<PackageVersion Include="Serilog" Version="4.4.2" />
+		<PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.1" />
 		<PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
-		<PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
-		<PackageVersion Include="xunit.v3" Version="4.0.3" />
+		<PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+		<PackageVersion Include="xunit.v3" Version="4.0.4" />
 	</ItemGroup>
 
 	<!-- Each target references the packages of its own .NET: the versions above are those of the newest target,
